@@ -245,7 +245,7 @@ class AutoActivity:Activity(),TextureView.SurfaceTextureListener {
                 setOnCheckedChangeListener { _,checked -> if(checked) preferences.edit().putString(PanelLayout.PREFERENCE,mode.name).apply() }
             })
         })
-        root.addView(text("Muda na hora na moto. B preserva proporções; C pode cortar os cantos; D usa uma curva aproximada. A prévia normal mantém o toque.",13f))
+        root.addView(text("B e E preservam as proporções. E mantém a barra do Android Auto visível. C pode cortar os cantos. D usa uma curva aproximada.",13f))
         root.addView(text("Formato da distorção · modo D",16f))
         root.addView(RadioGroup(this).apply {
             contentDescription="Formato da distorção"
@@ -481,7 +481,7 @@ class AutoActivity:Activity(),TextureView.SurfaceTextureListener {
         root.addView(text("Guardamos uma cópia antes de importar configurações ou restaurar vídeo e perfis. Ela fica somente neste celular.",13f))
         button("Créditos") {
             AlertDialog.Builder(this).setTitle(L("Rota Auto"))
-                .setMessage(L("Himalayan AA Lab 7 · adaptação experimental de Rota Auto 0.1.53.\n\nPor Matheus Castellar.\n\nBaseado em Open Headunit, OpenDash, NorthStar e better-dash. Referências: WayFindr e Dash Bridge.\n\nCódigo aberto · AGPL-3.0.\nSem vínculo com Google ou Royal Enfield."))
+                .setMessage(L("Himalayan AA Lab 11 · adaptação experimental de Rota Auto 0.1.53.\n\nPor Matheus Castellar.\n\nBaseado em Open Headunit, OpenDash, NorthStar e better-dash. Referências: WayFindr e Dash Bridge.\n\nCódigo aberto · AGPL-3.0.\nSem vínculo com Google ou Royal Enfield."))
                 .setPositiveButton(L("Fechar"),null)
                 .setNeutralButton(L("Licenças")) { _,_ ->
                     val content=TextView(this).apply {
@@ -590,6 +590,52 @@ class AutoActivity:Activity(),TextureView.SurfaceTextureListener {
         val launch=Intent(Intent.ACTION_APPLICATION_PREFERENCES).setPackage("com.google.android.projection.gearhead")
         try { startActivity(launch) } catch(_:Exception) { startActivity(Intent(Settings.ACTION_SETTINGS)) }
     }
+    private fun showJoystickShortcuts(prefs: SharedPreferences) {
+        val options = LabIcons.choices.keys.toList()
+        val form = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(24), dp(8), dp(24), dp(12))
+        }
+        form.addView(TextView(this).apply {
+            text = "Escolha o que acontece ao mover o joystick duas vezes na mesma direção."
+        })
+        val selectors = LabIcons.directions.mapValues { (direction, title) ->
+            form.addView(TextView(this).apply {
+                text = "2× $title"
+                setPadding(0, dp(12), 0, 0)
+            })
+            Spinner(this, Spinner.MODE_DROPDOWN).apply {
+                contentDescription = "Ação para dois toques: $title"
+                adapter = ArrayAdapter(this@AutoActivity, android.R.layout.simple_spinner_item,
+                    LabIcons.choices.values.toList()).apply {
+                    setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
+                }
+                setSelection(options.indexOf(LabIcons.shortcut(direction,
+                    prefs.getString(LabIcons.shortcutKey(direction), null))))
+                form.addView(this, LinearLayout.LayoutParams(-1, dp(48)))
+            }
+        }
+        val scroll = ScrollView(this).apply { addView(form) }
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("Atalhos do joystick")
+            .setView(scroll)
+            .setNegativeButton("Cancelar", null)
+            .setNeutralButton("Restaurar padrões", null)
+            .setPositiveButton("Salvar") { _, _ ->
+                val edit = prefs.edit()
+                selectors.forEach { (direction, selector) ->
+                    edit.putString(LabIcons.shortcutKey(direction), options[selector.selectedItemPosition].name)
+                }
+                edit.apply()
+            }
+            .show()
+        dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener {
+            selectors.forEach { (direction, selector) ->
+                selector.setSelection(options.indexOf(LabIcons.shortcut(direction, null)))
+            }
+        }
+    }
+
     private fun buildControlsPage(traditional:LinearLayout,prefs:SharedPreferences):LinearLayout {
         return LinearLayout(this).apply {
             orientation=LinearLayout.VERTICAL
@@ -863,7 +909,6 @@ class AutoActivity:Activity(),TextureView.SurfaceTextureListener {
             text="Controle giratório dos ícones"
             setTextColor(Color.WHITE)
             isChecked=iconPrefs.getBoolean(LabIcons.KEY,true)
-            setOnCheckedChangeListener { _,on -> iconPrefs.edit().putBoolean(LabIcons.KEY,on).apply() }
         }
         val testResult=Button(this).apply {
             text="Resultado do teste"
@@ -953,6 +998,15 @@ class AutoActivity:Activity(),TextureView.SurfaceTextureListener {
             addView(Button(this@AutoActivity).apply { text="Reconectar Moto"; setOnClickListener { start(true) } })
             addView(Button(this@AutoActivity).apply { text="Iniciar nova conexão"; setOnClickListener { start(true,newBike=true) } })
             addView(rotarySwitch)
+            addView(Button(this@AutoActivity).apply {
+                text="Atalhos do joystick"
+                isEnabled=rotarySwitch.isChecked
+                rotarySwitch.setOnCheckedChangeListener { _, on ->
+                    iconPrefs.edit().putBoolean(LabIcons.KEY,on).apply()
+                    isEnabled=on
+                }
+                setOnClickListener { showJoystickShortcuts(iconPrefs) }
+            })
             addView(link("Opções avançadas","Detalhes da conexão e ajustes de bateria") { selectPage(24) })
         }
         val about=column().apply {

@@ -106,7 +106,7 @@ class AutoActivityTest {
             val tree=views(c.get().window.decorView)
             val modes=tree.filterIsInstance<RadioGroup>().single { it.contentDescription=="Modo de imagem do painel" }
             val radios=views(modes).filterIsInstance<RadioButton>()
-            assertEquals(4,radios.size)
+            assertEquals(PanelLayout.entries.size,radios.size)
             for(mode in PanelLayout.entries.reversed()+PanelLayout.CURVED) {
                 radios.single { it.tag==mode.name }.isChecked=true
                 assertEquals(mode.name,prefs.getString(PanelLayout.PREFERENCE,null))

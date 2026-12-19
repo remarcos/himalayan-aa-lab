@@ -2,20 +2,21 @@
 
 Aplicativo Android experimental que projeta o Android Auto no painel Tripper Dash da Royal Enfield Himalayan 450. O telefone inicia a sessão local do Android Auto e envia a imagem ao painel pelo Wi-Fi da moto.
 
-## Lab 7
+## Lab 11
 
 - **Conectar à moto** reúne a inicialização do Android Auto e a conexão com o painel.
-- O joystick permite navegar entre os ícones, confirmar e voltar. Também há atalhos para a lista de apps e o assistente.
+- O joystick permite navegar entre os ícones e personalizar os quatro duplos toques em **Ajustes → Conexão com a moto → Atalhos do joystick**.
+- O modo **E · Com barra, sem deformar** mantém a barra inferior do Android Auto e preserva as proporções da imagem.
 - Ajustes de vídeo oferecem 4, 8 e 12 quadros por segundo. O padrão é 12 fps.
 - Em **Ajustes → Avançado → Resultado do teste**, o resumo local mostra bateria inicial e atual, tempo de sessão, tela apagada e tentativas de recuperar a comunicação com o painel.
 
-O Lab 7 foi usado numa Himalayan 450 com Galaxy S24 Ultra. O joystick funcionou e foi possível definir destinos no Google Maps por voz. A comparação de consumo entre os modos de vídeo e a retomada após religar o painel com o telefone bloqueado ainda estão em avaliação.
+A projeção, o joystick e os destinos por voz foram validados em versões anteriores do Lab numa Himalayan 450 com Galaxy S24 Ultra. O modo E do Lab 11 teve suas proporções verificadas em testes automatizados.
 
 ## Instalar e conectar
 
-1. Baixe o APK da prévia **Himalayan AA Lab 7** em **Releases** e instale no telefone.
+1. Baixe o APK da prévia **Himalayan AA Lab 11** em **Releases** e instale no telefone.
 2. Com a moto parada, abra as configurações do Android Auto. Toque dez vezes em **Versão** para habilitar o modo de desenvolvedor. No menu ⋮, selecione **Iniciar servidor da unidade principal**.
-3. Abra o Lab 7, toque em **Conectar à moto** e escolha a rede da Himalayan quando o Android pedir.
+3. Abra o Lab 11, toque em **Conectar à moto** e escolha a rede da Himalayan quando o Android pedir.
 4. Ao terminar, toque em **Parar sessão** e desligue o servidor de desenvolvimento do Android Auto.
 
 Comece pelo [tutorial passo a passo](TUTORIAL.md). Veja também o [guia completo](GUIA-LAB.md) para reconexão, controles e diagnóstico. Ao relatar um problema, informe o modelo do telefone, a versão do Android e o que ocorreu. Revise capturas antes de anexá-las para evitar divulgar destinos, contatos ou mensagens.

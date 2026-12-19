@@ -1,18 +1,20 @@
-# Himalayan AA Lab 7 · teste no Galaxy S24 Ultra
+# Himalayan AA Lab 11 · teste no Galaxy S24 Ultra
 
-Este é um receptor experimental independente do Himalayan Duo 1.5. Usa o servidor de desenvolvimento do Android Auto no próprio celular e envia vídeo pela rede Wi-Fi do Tripper Dash. Não é certificado pelo Google ou pela Royal Enfield. Não substitui o aplicativo original, não importa dados dele e não inclui seus modos de GPX. A instalação tem o identificador com.wayfindr.himalayanaalab7.
+Este é um receptor experimental independente do Himalayan Duo 1.5. Usa o servidor de desenvolvimento do Android Auto no próprio celular e envia vídeo pela rede Wi-Fi do Tripper Dash. Não é certificado pelo Google ou pela Royal Enfield. Não substitui o aplicativo original, não importa dados dele e não inclui seus modos de GPX. A instalação tem o identificador com.wayfindr.himalayanaalab11.
 
-## Lab 7 · joystick e ícones
+## Lab 11 · joystick e ícones
 
-O Lab 7 instala ao lado do Lab 6. Toque em Parar no Lab 6 antes de conectar o novo aplicativo. Autorize o Lab 7 e selecione a moto novamente na primeira conexão. A recuperação automática tenta restabelecer uma sessão ativa em falhas temporárias. Ligar a moto por si só não inicia o aplicativo.
+O Lab 11 instala ao lado do Lab 10. Toque em Parar no Lab 10 antes de conectar o novo aplicativo. Autorize o Lab 11 e selecione a moto novamente na primeira conexão. A recuperação automática tenta restabelecer uma sessão ativa em falhas temporárias. Ligar a moto por si só não inicia o aplicativo.
 
 Em Ajustes → Conexão com a moto, **Controle giratório dos ícones** já vem ligado. Ele substitui os perfis enquanto estiver ativo. Desligue para recuperar os comandos tradicionais. O Android Auto controla o destaque e quais itens aceitam foco.
+
+Em **Ajustes → Conexão com a moto**, abra **Atalhos do joystick**. As quatro direções aparecem juntas. Selecione as ações e toque em **Salvar**. **Restaurar padrões** preenche as ações originais para você revisar antes de salvar. Esses atalhos se aplicam ao controle giratório. Escolher **Desativado** deixa o toque simples imediato.
 
 Com a moto parada e o mapa visível, faça este teste.
 
 1. Toque duas vezes para baixo para abrir os aplicativos. Use dois movimentos separados, com cerca de 250 a 350 ms entre eles. O prazo é de 420 ms.
 2. Mova para a direita para avançar um item e para a esquerda para voltar um item. Confira se o destaque muda. Cima e baixo continuam enviando comandos direcionais para testar a mudança de grupo, com intervalo de meio segundo para evitar os atalhos.
-3. Selecione YouTube Music com um toque central. Dois toques centrais enviam Voltar. Dois para cima chamam o assistente. O botão Home físico continua sob controle da Royal.
+3. Confirme com um toque central ou dois para a direita. Dois para a esquerda enviam Voltar. Dois para cima chamam o assistente. A esquerda e a direita aguardam até 420 ms para distinguir o toque simples do duplo. O botão Home físico continua sob controle da Royal.
 4. Se faltar uma direção, compare com o menu Música da moto. O mapa não tem código exclusivo conhecido para cima. O centro pode mudar o modo do painel. Se faltar resposta, compare com a bolinha ligada como indicado na seção 2.
 5. Aguarde dois segundos e copie o resumo. Mapa e Interno separam os códigos que chegaram ao Lab. Um toque duplo reconhecido soma dois eventos. O resumo separa os eventos recebidos do joystick e os comandos que a ponte aceitou ou recusou. Estar na fila não confirma que o Android Auto executou a ação. Informe qual ícone ficou destacado.
 
@@ -25,7 +27,7 @@ O servidor de desenvolvimento deve ficar ligado só durante o teste. O receptor 
 
 ## 1 · Verificar o Android Auto antes de conectar à moto
 
-1. Instale o APK e abra Himalayan AA Lab 7. No Tutorial da tela Conectar, toque em Abrir configurações do Android Auto. Se necessário, procure Android Auto nas Configurações do Samsung, em Dispositivos conectados.
+1. Instale o APK e abra Himalayan AA Lab 11. No Tutorial da tela Conectar, toque em Abrir configurações do Android Auto. Se necessário, procure Android Auto nas Configurações do Samsung, em Dispositivos conectados.
 2. Na parte inferior da tela do Android Auto, toque dez vezes em Versão ou Informações da versão e permissões. Confirme a ativação do modo de desenvolvedor do Android Auto.
 3. No menu ⋮ da tela principal de configurações do Android Auto, escolha Iniciar servidor da unidade principal ou opção equivalente. Se o menu já oferecer parar o servidor, ele está iniciado.
 4. Volte ao Lab e toque em **Conectar à moto**. Para testar só a prévia, use Ajustes → Conexão com a moto → Ligar Android Auto. Responda aos avisos de configuração do Google. Notificações servem para acompanhar o serviço. Microfone e Bluetooth se relacionam ao áudio e ao assistente. Você pode começar o teste de vídeo sem usar comandos de voz.
@@ -38,9 +40,13 @@ O servidor de desenvolvimento deve ficar ligado só durante o teste. O receptor 
 3. Se a imagem funcionar mas o joystick não controlar o mapa, abra Painel → Navegação no painel e desative temporariamente **Ocultar bola de direções da Royal**. O círculo pode reaparecer. Compare com a opção ligada.
 4. Comece com a configuração padrão de 12 fps e 200 kb/s. Se houver travamentos, experimente 4 fps em Ajustes → Vídeo. Anote qual alternativa funcionou.
 
+### Barra visível com imagem proporcional
+
+Em **Painel → Imagem e enquadramento**, escolha **E · Com barra, sem deformar**. O modo E mostra a imagem inteira do Android Auto, incluindo a barra inferior, e mantém as proporções dentro da área útil do painel. Confira o encaixe na prévia e na moto parada.
+
 ## 3 · Tela apagada e resultado
 
-1. Com a imagem funcionando, bloqueie o S24 Ultra pelo botão lateral por 30 segundos. Observe a moto. Desbloqueie e espere dois segundos. O Lab 7 usa o estado da tela principal do Samsung. A tela ambiente (Always On Display) fica fora da contagem. A opção Tela preta mantém a tela ligada e serve como teste separado.
+1. Com a imagem funcionando, bloqueie o S24 Ultra pelo botão lateral por 30 segundos. Observe a moto. Desbloqueie e espere dois segundos. O Lab 11 usa o estado da tela principal do Samsung. A tela ambiente (Always On Display) fica fora da contagem. A opção Tela preta mantém a tela ligada e serve como teste separado.
 2. Em **Ajustes → Avançado → Resultado do teste**, toque em **Copiar resumo** e cole o texto na conversa. Copie antes de encerrar o serviço. O resumo é local e não inclui nome da rede, destinos, áudio ou mensagens. A contagem no escuro considera intervalos completos de medição de aproximadamente um segundo. O total de comandos conta ações reconhecidas, não todos os toques físicos.
 3. Informe também se a prévia apareceu, se o painel mostrou a imagem, se continuou funcionando com o celular bloqueado e se o joystick funcionou. Se houver erro, transcreva só a mensagem relevante.
 4. Toque em **Parar** no Lab. Volte ao menu ⋮ do Android Auto e escolha **Parar servidor da unidade principal**. Se desejar, saia do modo de desenvolvedor do Android Auto. Para voltar ao Duo, reabra a conexão nele.

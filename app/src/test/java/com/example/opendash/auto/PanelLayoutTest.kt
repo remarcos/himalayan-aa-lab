@@ -4,6 +4,19 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class PanelLayoutTest {
+    @Test fun proportionalModeWithBarKeepsFullFrameInsideArc() {
+        val mode = PanelLayout.FIT_WITH_BAR
+        val mesh = PanelGeometry.mesh(mode)
+        val rect = PanelGeometry.bounds(mesh)
+        assertFalse(mode.hidesBar)
+        assertEquals(800f / 480f, rect.width / rect.height, .001f)
+        assertEquals(PanelGeometry.BOTTOM, rect.top + rect.height, .001f)
+        assertTrue(rect.width / 2 <= PanelGeometry.halfWidth(rect.top) + .001f)
+        val sourceRows = mesh.toList().chunked(4).map { it[3] }
+        assertEquals(0f, sourceRows.min(), .001f)
+        assertEquals(1f, sourceRows.max(), .001f)
+    }
+
     @Test fun taskbarBlackBackgroundReachesBothEdgesDuringAnimationWithoutMovingIcons() {
         for(progress in listOf(.1f,.5f,1f)) {
             val background=PanelGeometry.bounds(PanelGeometry.barBackgroundMesh(progress))
@@ -67,7 +80,7 @@ class PanelLayoutTest {
         }
     }
     @Test fun preferenceMigratesHiddenBarAndKeepsExplicitChoice() {
-        assertEquals(4,PanelLayout.entries.size)
+        assertEquals(5,PanelLayout.entries.size)
         assertEquals(PanelLayout.ORIGINAL,PanelLayout.resolve(null))
         assertEquals(PanelLayout.FIT,PanelLayout.resolve(null,true))
         for(mode in PanelLayout.entries) assertEquals(mode,PanelLayout.resolve(mode.name,true))

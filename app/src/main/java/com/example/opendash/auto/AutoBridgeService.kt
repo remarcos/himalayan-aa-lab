@@ -104,6 +104,7 @@ class AutoBridgeService:Service() {
             if(key==ProfilePopup.ENABLED && !controlPreferences.getBoolean(ProfilePopup.ENABLED,false)) bridge?.showProfilePopup(null)
             if(key==ProfilePopup.DURATION) bridge?.setProfilePopupDuration(ProfilePopup.duration(controlPreferences))
         }
+        if(key?.startsWith(LabIcons.SHORTCUT_PREFIX)==true) cancelButtonGesture()
         if(key==LabIcons.KEY || key==MenuControls.ENABLED || (key=="enabled" && !controlPreferences.getBoolean("enabled",true))) {
             cancelButtonGesture(); closeMenu()
         } else if(key==MenuControls.SECONDS) {
@@ -432,7 +433,14 @@ class AutoBridgeService:Service() {
         }
         val intercom=BikeControlLayout.active(controlPreferences)
         if(!icons) scheduleProfileReturn()
-        fun command(double:Boolean)=if(icons) BikeBinding(LabIcons.command(action,double)) else BikeControlLayout.binding(controlPreferences,intercom,action,double)
+        fun command(double: Boolean): BikeBinding {
+            if (!icons) return BikeControlLayout.binding(controlPreferences, intercom, action, double)
+            val button = BikeControlLayout.legacyButton(action)
+            val selected = if (double && button in LabIcons.directions)
+                LabIcons.shortcut(button, controlPreferences.getString(LabIcons.shortcutKey(button), null))
+            else LabIcons.command(action, double)
+            return BikeBinding(selected)
+        }
         val now=SystemClock.elapsedRealtime()
         val previousDeadline=gestures.deadline
         val commands=gestures.pressBindings(action,now,command(false),command(true))
@@ -720,7 +728,7 @@ class AutoBridgeService:Service() {
         getSystemService(NotificationManager::class.java).createNotificationChannel(NotificationChannel("auto","Android Auto no painel",NotificationManager.IMPORTANCE_LOW))
         val open=PendingIntent.getActivity(this,0,Intent(this,AutoActivity::class.java),PendingIntent.FLAG_IMMUTABLE)
         val stop=PendingIntent.getService(this,0,Intent(this,AutoBridgeService::class.java).setAction(STOP),PendingIntent.FLAG_IMMUTABLE)
-        val notification=Notification.Builder(this,"auto").setSmallIcon(R.drawable.ic_route).setContentTitle("Himalayan AA Lab 7 · ponte ativa")
+        val notification=Notification.Builder(this,"auto").setSmallIcon(R.drawable.ic_route).setContentTitle("Himalayan AA Lab 11 · ponte ativa")
             .setContentText("Conexão ativa · veja o estado no aplicativo").setContentIntent(open).setOngoing(true).setOnlyAlertOnce(true)
             .addAction(Notification.Action.Builder(null,"Parar",stop).build()).build()
         val plain=ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE or ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK

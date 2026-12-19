@@ -3,11 +3,11 @@ android {
     namespace = "com.example.opendash"
     compileSdk { version = release(36) { minorApiLevel = 1 } }
     defaultConfig {
-        applicationId = "com.wayfindr.himalayanaalab7"
+        applicationId = "com.wayfindr.himalayanaalab11"
         minSdk = 29
         targetSdk = 35
-        versionCode = 60
-        versionName = "0.1.53-lab7"
+        versionCode = 64
+        versionName = "0.1.53-lab11"
         testInstrumentationRunner = "com.example.opendash.auto.UpdateSmokeInstrumentation"
     }
     buildFeatures { buildConfig = true }

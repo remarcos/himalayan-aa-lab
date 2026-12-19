@@ -27,7 +27,7 @@
         <intent><action android:name="androidx.car.app.CarAppService" /></intent>
         <intent><action android:name="androidx.car.app.messaging.action.HANDLE_CAR_MESSAGING" /></intent>
     </queries>
-    <application android:label="Himalayan AA Lab 7" android:theme="@style/AppTheme" android:icon="@drawable/ic_route" android:allowBackup="false" android:dataExtractionRules="@xml/data_extraction_rules" android:supportsRtl="true">
+    <application android:label="Himalayan AA Lab 11" android:theme="@style/AppTheme" android:icon="@drawable/ic_route" android:allowBackup="false" android:dataExtractionRules="@xml/data_extraction_rules" android:supportsRtl="true">
         <activity android:name=".auto.UpdateActivity" android:exported="false" />
         <provider android:name=".auto.UpdateFileProvider" android:authorities="${applicationId}.updates" android:exported="false" android:grantUriPermissions="true">
             <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/update_paths" />

@@ -45,8 +45,15 @@ class LabSessionTest {
         for ((code, command) in expected)
             assertEquals(command, LabIcons.command(inputs.getValue(code), false))
     }
+    @Test fun shortcutSettingsUseDefaultsAndShareMapDirections() {
+        assertEquals(LabIcons.shortcutKey(TripperControls.Action.LEFT), LabIcons.shortcutKey(TripperControls.Action.MAP_LEFT))
+        assertEquals(BikeCommand.BACK, LabIcons.shortcut(TripperControls.Action.MAP_LEFT, "invalid"))
+        assertEquals(BikeCommand.PLAY_PAUSE, LabIcons.shortcut(TripperControls.Action.MAP_DOWN, "PLAY_PAUSE"))
+        assertEquals(BikeCommand.NONE, LabIcons.shortcut(TripperControls.Action.RIGHT, "NONE"))
+    }
+
     @Test fun gesturesDoNotLeakSingles() {
-        for ((code,expected) in mapOf(6 to BikeCommand.VOICE,7 to BikeCommand.AA_APPS,24 to BikeCommand.BACK,5 to BikeCommand.BACK,21 to BikeCommand.AA_APPS)) {
+        for ((code,expected) in mapOf(6 to BikeCommand.VOICE,7 to BikeCommand.AA_APPS,9 to BikeCommand.AA_ENTER,19 to BikeCommand.AA_ENTER,10 to BikeCommand.BACK,20 to BikeCommand.BACK,21 to BikeCommand.AA_APPS)) {
             val a=TripperControls.bridgeInputs.getValue(code)
             val g=BikeButtonGestures(LabIcons.WINDOW)
             fun tap(t:Long)=g.press(a,t,LabIcons.command(a,false),LabIcons.command(a,true))

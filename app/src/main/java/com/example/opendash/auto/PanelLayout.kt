@@ -4,7 +4,8 @@ enum class PanelLayout(val label:String,val hidesBar:Boolean) {
     ORIGINAL("A · Com barra",false),
     FIT("B · Sem barra, sem deformar",true),
     FILL("C · Sem barra, preencher altura",true),
-    CURVED("D · Sem barra, personalizado",true);
+    CURVED("D · Sem barra, personalizado",true),
+    FIT_WITH_BAR("E · Com barra, sem deformar",false);
 
     companion object {
         const val PREFERENCE="panel-layout"
@@ -28,14 +29,15 @@ object PanelGeometry {
     fun halfWidth(y:Float):Float = kotlin.math.sqrt((263f*263f-(y-263f)*(y-263f)).coerceAtLeast(0f))
 
 
-    fun safeRect():AaGeometry.Rect {
-        // Largest 2:1 rectangle whose top corners lie inside the estimated arc.
+    fun safeRect(sourceHeight: Float = 400f):AaGeometry.Rect {
+        // Find the widest proportional rectangle whose top corners fit inside the estimated arc.
+        val aspect = sourceHeight / 800f
         var low=0f; var high=518f
         repeat(30) {
-            val w=(low+high)/2; val top=BOTTOM-w/2
+            val w=(low+high)/2; val top=BOTTOM-w*aspect
             if(w/2<=halfWidth(top)) low=w else high=w
         }
-        return AaGeometry.Rect((WIDTH-low)/2,BOTTOM-low/2,low,low/2)
+        return AaGeometry.Rect((WIDTH-low)/2,BOTTOM-low*aspect,low,low*aspect)
     }
 
     private fun appendBand(out:MutableList<Float>,top:Float,bottom:Float,sourceTop:Float,sourceBottom:Float,
@@ -66,6 +68,9 @@ object PanelGeometry {
         when(mode) {
             PanelLayout.ORIGINAL -> appendBand(out,0f,300f,0f,480f,13f,513f)
             PanelLayout.FIT -> safeRect().let { appendBand(out,it.top,it.top+it.height,0f,400f,it.left,it.left+it.width) }
+            PanelLayout.FIT_WITH_BAR -> safeRect(480f).let {
+                appendBand(out,it.top,it.top+it.height,0f,480f,it.left,it.left+it.width)
+            }
             PanelLayout.FILL -> appendBand(out,0f,300f,0f,400f)
             PanelLayout.CURVED -> appendBand(out,CURVE_TOP,BOTTOM,0f,400f,curved=true)
         }

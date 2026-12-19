@@ -61,7 +61,7 @@ internal class LabSession {
         previousAck = ack
         previousOff = screenOff
         lastTime = now
-        return "Himalayan AA Lab 7 · sessão\nVídeo AA: $total quadros · saída atual: $output\n"+
+        return "Himalayan AA Lab 11 · sessão\nVídeo AA: $total quadros · saída atual: $output\n"+
             "Pacotes enviados: $packets · respostas do painel: $ack\n"+
             "Comandos recebidos: $controls\nTela apagada: ${darkMs/1000} s · $darkReceived quadros AA · $darkAck respostas" +
             "\nTempo da sessão · ${(now - startedAt).coerceAtLeast(0) / 1000} s" +
