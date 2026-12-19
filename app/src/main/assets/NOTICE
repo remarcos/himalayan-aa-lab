@@ -92,3 +92,17 @@ THE SOFTWARE.
 
 YouTube icon: Bootstrap Icons, https://github.com/twbs/icons (MIT); same license included with the WhatsApp icon.
 
+
+Himalayan AA Lab 1 — adaptação experimental de Rota Auto 0.1.53.
+Mudanças em 17/12/2026: identidade e pacote separados, indicadores de sessão, relatório local com tela apagada e remoção da atualização pelo aplicativo.
+Himalayan AA Lab 2 · 17/12/2026 · separate application, Android Auto directional controls, gesture timing and input diagnostics.
+
+Himalayan AA Lab 3 · separate application, rotary icon navigation and input queue diagnostics.
+
+Himalayan AA Lab 4 · measure screen-off intervals using the default physical display state.
+
+Himalayan AA Lab 5 · add battery level, session duration and configured video frame rate to the local report.
+
+Himalayan AA Lab 6 · panel recovery sequencing and retry diagnostics.
+
+Himalayan AA Lab 7 · combined connection action and a simplified connection screen.

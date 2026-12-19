@@ -1,13 +1,13 @@
 plugins { id("com.android.application") }
 android {
     namespace = "com.example.opendash"
-    compileSdk = 36
+    compileSdk { version = release(36) { minorApiLevel = 1 } }
     defaultConfig {
-        applicationId = "br.com.matheus.rotalivre.auto"
+        applicationId = "com.wayfindr.himalayanaalab7"
         minSdk = 29
         targetSdk = 35
-        versionCode = 54
-        versionName = "0.1.53"
+        versionCode = 60
+        versionName = "0.1.53-lab7"
         testInstrumentationRunner = "com.example.opendash.auto.UpdateSmokeInstrumentation"
     }
     buildFeatures { buildConfig = true }
@@ -19,7 +19,7 @@ android {
     // Private beta APK. Signing key is generated locally by Android build tools.
     buildTypes {
         debug { isDebuggable = true }
-        release { isMinifyEnabled = true; proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt")) }
+        release { isMinifyEnabled = false; proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt")) }
     }
 }
 dependencies {

@@ -32,8 +32,8 @@ class AutoActivity:Activity(),TextureView.SurfaceTextureListener {
     private var routeJob:Job?=null
     private var surface:Surface?=null
     private var observer:Job?=null
-    private var updateCheck:Job?=null
-    private lateinit var updateNotice:Button
+    private lateinit var rideButton: Button
+    private var pendingRide=false
     private var pendingBike=false
     private var pendingNewBike=false
     private var touching=false
@@ -50,6 +50,9 @@ class AutoActivity:Activity(),TextureView.SurfaceTextureListener {
     private lateinit var controlsPage:LinearLayout
     override fun onCreate(savedInstanceState:Bundle?) {
         super.onCreate(savedInstanceState)
+        pendingRide=savedInstanceState?.getBoolean("pending-ride") ?: false
+        pendingBike=savedInstanceState?.getBoolean("pending-bike") ?: false
+        pendingNewBike=savedInstanceState?.getBoolean("pending-new-bike") ?: false
         pendingExport=savedInstanceState?.getString("pending-export")
         BikeInputCapture.initialize(this)
         volumeControlStream=android.media.AudioManager.STREAM_MUSIC
@@ -68,15 +71,10 @@ class AutoActivity:Activity(),TextureView.SurfaceTextureListener {
             root.addView(row,LinearLayout.LayoutParams(-1,-2).apply { bottomMargin=dp(8) })
             return row
         }
-        root.addView(text("Rota Auto",21f))
+        root.addView(text("Himalayan AA Lab",21f))
         root.addView(text("por Matheus Castellar",13f))
         root.addView(text("Seu caminho, no painel da moto.",15f))
         status=text("Prepare o Android Auto para começar",17f); root.addView(status)
-        updateNotice=Button(this).apply {
-            visibility=View.GONE; isAllCaps=false
-            setOnClickListener { selectPage(26) }
-        }
-        root.addView(updateNotice)
         preview=TextureView(this).apply { surfaceTextureListener=this@AutoActivity; layoutParams=LinearLayout.LayoutParams(-1,dp(190)); isOpaque=true }
         preview.setOnTouchListener { v,event ->
             if(simulatePreview) return@setOnTouchListener true
@@ -93,19 +91,24 @@ class AutoActivity:Activity(),TextureView.SurfaceTextureListener {
         }; root.addView(preview)
         feedback=text("",14f).apply { visibility=View.GONE }; root.addView(feedback)
         val help=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; visibility=View.GONE }
-        help.addView(text("1. Abra as configurações do Android Auto no seu celular. Toque 10 vezes em \"Versão\" para liberar o menu de desenvolvedor do Android Auto.\n\n2. No menu (⋮) da tela principal do Android Auto, escolha Iniciar servidor da unidade principal.\n\n3. Vá no aplicativo Rota Auto, ligue o Android Auto e conecte na moto (ou reconecte caso tenha se conectado antes).\n\nCaso ao bloquear a tela do celular o painel perca a ligação, basta ativar a Depuração USB nas opções de desenvolvedor do Android (cada celular é em um lugar diferente. Basta pesquisar no Google como ativar o modo de desenvolvedor no modelo do seu celular).",14f))
+        help.addView(text("1. Abra as configurações do Android Auto no seu celular. Toque 10 vezes em \"Versão\" para liberar o menu de desenvolvedor do Android Auto.\n\n2. No menu (⋮) da tela principal do Android Auto, escolha Iniciar servidor da unidade principal.\n\n3. Vá no Himalayan AA Lab, ligue o Android Auto e conecte na moto (ou reconecte caso tenha se conectado antes).\n\nConfirme primeiro a imagem na prévia do celular. Teste o bloqueio de tela com a moto parada. Ao terminar, toque em Parar e desligue o servidor no Android Auto.",14f))
         help.addView(Button(this).apply { text="Abrir configurações do Android Auto"; isAllCaps=false; setOnClickListener { openSettings() } })
         button("Tutorial") { help.visibility=if(help.visibility==View.VISIBLE) View.GONE else View.VISIBLE }
         root.addView(help)
-        val startRow=pair("Ligar Android Auto","Parar",{ start(false) },{ AutoBridgeService.command(this,AutoBridgeService.STOP) },2f)
-        startRow.addView(Button(this).apply { text="⚙"; tag="server-gear"; contentDescription="Configurações do Android Auto"; setOnClickListener { openSettings() } },1,LinearLayout.LayoutParams(dp(BUTTON_HEIGHT),dp(BUTTON_HEIGHT)))
+        rideButton=Button(this).apply {
+            text="Conectar à moto"
+            setOnClickListener {
+                if(AutoBridgeService.state.value.active) AutoBridgeService.command(this@AutoActivity,AutoBridgeService.STOP)
+                else start(bike=true,ride=true)
+            }
+        }
+        root.addView(rideButton,LinearLayout.LayoutParams(-1,dp(BUTTON_HEIGHT)))
         serverSettings=Button(this).apply {
             text="Abrir configuração do servidor"; isAllCaps=false; visibility=View.GONE
             layoutParams=LinearLayout.LayoutParams(-1,dp(52))
             setOnClickListener { openSettings() }
         }
         root.addView(serverSettings)
-        pair("Reconectar Moto","Iniciar nova conexão",{ start(true) },{ start(true,newBike=true) })
         val home=root
         root=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL }
         destination=EditText(this).apply {
@@ -478,7 +481,7 @@ class AutoActivity:Activity(),TextureView.SurfaceTextureListener {
         root.addView(text("Guardamos uma cópia antes de importar configurações ou restaurar vídeo e perfis. Ela fica somente neste celular.",13f))
         button("Créditos") {
             AlertDialog.Builder(this).setTitle(L("Rota Auto"))
-                .setMessage(L("Por Matheus Castellar.\n\nBaseado em Open Headunit, OpenDash, NorthStar e better-dash. Referências: WayFindr e Dash Bridge.\n\nCódigo aberto · AGPL-3.0.\nSem vínculo com Google ou Royal Enfield."))
+                .setMessage(L("Himalayan AA Lab 7 · adaptação experimental de Rota Auto 0.1.53.\n\nPor Matheus Castellar.\n\nBaseado em Open Headunit, OpenDash, NorthStar e better-dash. Referências: WayFindr e Dash Bridge.\n\nCódigo aberto · AGPL-3.0.\nSem vínculo com Google ou Royal Enfield."))
                 .setPositiveButton(L("Fechar"),null)
                 .setNeutralButton(L("Licenças")) { _,_ ->
                     val content=TextView(this).apply {
@@ -488,18 +491,16 @@ class AutoActivity:Activity(),TextureView.SurfaceTextureListener {
                     AlertDialog.Builder(this).setTitle(L("Licenças")).setView(ScrollView(this).apply { addView(content) }).setPositiveButton(L("Fechar"),null).show()
                 }.show()
         }
-        button("Atualizações") { selectPage(26) }
         button("Ajustes de bateria do aplicativo") {
             startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,android.net.Uri.parse("package:$packageName")))
         }
-        buildScreens(home,routes,root,previewControls,savedInstanceState?.getInt("page",0) ?: if(intent.getBooleanExtra("open-updates",false)) 26 else 0)
+        buildScreens(home,routes,root,previewControls,savedInstanceState?.getInt("page",0) ?: 0)
         intent.getStringExtra("settings-imported")?.let { showFeedback(it); intent.removeExtra("settings-imported") }
         root.isFocusableInTouchMode=true; root.requestFocus()
         if(savedInstanceState==null) receiveDestination(intent)
     }
     override fun onNewIntent(intent:Intent) {
         super.onNewIntent(intent); setIntent(intent); receiveDestination(intent)
-        if(intent.getBooleanExtra("open-updates",false)) selectPage(26)
     }
     private fun receiveDestination(incoming:Intent) {
         routeJob?.cancel()
@@ -539,47 +540,27 @@ class AutoActivity:Activity(),TextureView.SurfaceTextureListener {
     }
     override fun onStart() {
         super.onStart(); visible=true
-        checkAppUpdate()
+
         AutoBridgeService.simulatePreview(simulatePreview)
         surface?.let { AutoBridgeService.preview(it,preview.width,preview.height) }
         observer=scope.launch { AutoBridgeService.state.collect { s ->
         updateExampleVisibility(s)
-        status.text=s.aa+"\n"+s.bike+if(s.problems.isNotBlank()) "\n"+s.problems else ""
+        rideButton.text=if(s.active) "Parar sessão" else "Conectar à moto"
+        status.text=s.aa+"\n"+s.bike+(if(s.problems.isNotBlank()) "\n"+s.problems else "")
         detail.text="AA: ${s.received} imagens · saída: ${s.sent} · painel: ${s.ack} respostas\n${s.codec}\n${s.screen}\n${s.problems}"
         controlsStatus.text=s.controls
         serverSettings.visibility=if(s.error.contains("servidor do Android Auto",ignoreCase=true)) View.VISIBLE else View.GONE
     } } }
     override fun onStop() { visible=false; AutoBridgeService.detachPreview(surface); observer?.cancel(); super.onStop() }
-    private fun checkAppUpdate() {
-        val p=GitHubUpdates.preferences(this)
-        if(!p.getBoolean(GitHubUpdates.AUTO,true)) { updateNotice.visibility=View.GONE; return }
-        val cached=p.getString("available-version",null)
-        if(cached!=null && GitHubUpdates.newer(cached,com.example.opendash.BuildConfig.VERSION_NAME)) {
-            updateNotice.text=L("Atualização disponível")+": "+cached; updateNotice.visibility=View.VISIBLE
-        } else updateNotice.visibility=View.GONE
-        if(updateCheck?.isActive==true) return
-        val elapsed=System.currentTimeMillis()-p.getLong("last-check",0)
-        if(elapsed in 0 until GitHubUpdates.INTERVAL) return
-        // Throttle failures too; opening settings repeatedly must not flood the API.
-        p.edit().putLong("last-check",System.currentTimeMillis()).apply()
-        updateCheck=scope.launch {
-            val result=withContext(Dispatchers.IO) { runCatching { GitHubUpdates.latest(this@AutoActivity) } }
-            if(result.isSuccess) {
-                val found=result.getOrNull()
-                p.edit().putString("available-version",found?.version).apply()
-                updateNotice.visibility=if(found==null) View.GONE else View.VISIBLE
-                if(found!=null) updateNotice.text=L("Atualização disponível")+": "+found.version
-            }
-        }
-    }
     override fun onDestroy() {
         controlEditorListener?.let { editorPreferences?.unregisterOnSharedPreferenceChangeListener(it) }
         val old=surface; surface=null
         AutoBridgeService.detachPreview(old) { old?.release() }
         scope.cancel(); super.onDestroy()
     }
-    private fun start(bike:Boolean,newBike:Boolean=false) {
+    private fun start(bike:Boolean,newBike:Boolean=false,ride:Boolean=false) {
         feedback.visibility=View.GONE
+        pendingRide=ride
         pendingBike=bike
         pendingNewBike=newBike
         val needed=mutableListOf<String>()
@@ -594,7 +575,7 @@ class AutoActivity:Activity(),TextureView.SurfaceTextureListener {
         if(needed.any { checkSelfPermission(it)!=PackageManager.PERMISSION_GRANTED }) { requestPermissions(needed.toTypedArray(),51); return }
         AutoBridgeService.command(this,pendingCommand())
     }
-    private fun pendingCommand()=if(pendingNewBike) AutoBridgeService.NEW_BIKE else if(pendingBike) AutoBridgeService.BIKE else AutoBridgeService.START
+    private fun pendingCommand()=if(pendingRide) AutoBridgeService.RIDE else if(pendingNewBike) AutoBridgeService.NEW_BIKE else if(pendingBike) AutoBridgeService.BIKE else AutoBridgeService.START
     override fun onRequestPermissionsResult(code:Int,permissions:Array<out String>,results:IntArray) {
         super.onRequestPermissionsResult(code,permissions,results)
         if(code==51) {
@@ -816,7 +797,7 @@ class AutoActivity:Activity(),TextureView.SurfaceTextureListener {
             v.textSize=if(index==0) 23f else 10.5f
             v.includeFontPadding=false
             if(index==0) { v.typeface=Typeface.create("sans-serif-medium",Typeface.NORMAL); v.setAutoSizeTextTypeUniformWithConfiguration(18,23,1,android.util.TypedValue.COMPLEX_UNIT_SP) }
-            else v.text="100% Gratuito\ne sem fins lucrativos."
+            else v.text="Himalayan 450 · Teste com a moto parada"
             v.setTextColor(Color.parseColor(if(index==0) "#F3F8F5" else "#BBD5A0"))
             v.setPadding(0,0,0,0)
             if(index==0) brandText.addView(LinearLayout(this).apply {
@@ -827,7 +808,7 @@ class AutoActivity:Activity(),TextureView.SurfaceTextureListener {
             else brandText.addView(v,LinearLayout.LayoutParams(-1,-2).apply { topMargin=dp(3) })
         }
         brandText.addView(TextView(this).apply {
-            text="Feito por Matheus Castellar"; textSize=9.5f; includeFontPadding=false
+            text="Base: Rota Auto · Matheus Castellar"; textSize=9.5f; includeFontPadding=false
             setTextColor(Color.parseColor("#8DA99A"))
         },LinearLayout.LayoutParams(-1,-2).apply { topMargin=dp(3) })
         val titleRow=LinearLayout(this).apply {
@@ -850,8 +831,6 @@ class AutoActivity:Activity(),TextureView.SurfaceTextureListener {
                 }
             },LinearLayout.LayoutParams(dp(54),dp(64)).apply { marginStart=dp(CONTROL_GAP) })
         }
-        social(com.example.opendash.R.drawable.ic_whatsapp,"Nosso grupo","Participar do grupo de testers no WhatsApp","https://chat.whatsapp.com/C5hLBC3MRAWK0Avu2F1eXS")
-        social(com.example.opendash.R.drawable.ic_youtube,"YouTube","Abrir canal Castellar450 no YouTube","https://www.youtube.com/@Castellar450")
         header.addView(titleRow)
         home.removeViewAt(0) // The connection card already explains the main screen.
         home.removeView(feedback); header.addView(feedback)
@@ -879,6 +858,26 @@ class AutoActivity:Activity(),TextureView.SurfaceTextureListener {
         homeExample=OfflinePanelPreview(this,false).also { homePreview.addView(it,FrameLayout.LayoutParams(-1,-1)) }
         home.addView(homePreview,LinearLayout.LayoutParams(-1,dp(190)).apply { bottomMargin=dp(CONTROL_GAP) })
         home.addView(previewControls)
+        val iconPrefs=getSharedPreferences("auto-controls-options",MODE_PRIVATE)
+        val rotarySwitch=Switch(this).apply {
+            text="Controle giratório dos ícones"
+            setTextColor(Color.WHITE)
+            isChecked=iconPrefs.getBoolean(LabIcons.KEY,true)
+            setOnCheckedChangeListener { _,on -> iconPrefs.edit().putBoolean(LabIcons.KEY,on).apply() }
+        }
+        val testResult=Button(this).apply {
+            text="Resultado do teste"
+            setOnClickListener {
+                val summary = AutoBridgeService.labSummary
+                val dialog = AlertDialog.Builder(this@AutoActivity).setTitle("Teste local · Himalayan 450")
+                    .setMessage(summary.ifBlank { "Inicie o Android Auto e aguarde alguns segundos." })
+                    .setNegativeButton("Fechar",null)
+                if (summary.isNotBlank()) dialog.setPositiveButton("Copiar resumo") { _,_ ->
+                    getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("AA Lab",summary))
+                }
+                dialog.show()
+            }
+        }
         status.textSize=14f; status.setLineSpacing(dp(3).toFloat(),1f); status.setPadding(dp(16),dp(16),dp(16),dp(16))
         status.background=android.graphics.drawable.GradientDrawable().apply { setColor(Color.parseColor("#18251F")); setStroke(dp(1),Color.parseColor("#304338")); cornerRadius=dp(16).toFloat() }
         (status.layoutParams as LinearLayout.LayoutParams).bottomMargin=dp(16)
@@ -923,7 +922,7 @@ class AutoActivity:Activity(),TextureView.SurfaceTextureListener {
         val videoSettings=part("Fluidez do painel","Controles da moto").drop(1)
         val backupSettings=part("Exportar configurações","Créditos")
         val credits=original("Créditos")
-        val updatePanel=UpdatePanel(this,scope)
+
         val battery=original("Ajustes de bateria do aplicativo")
         val detailsButton=original("Detalhes da conexão")
         settings.removeAllViews()
@@ -944,20 +943,21 @@ class AutoActivity:Activity(),TextureView.SurfaceTextureListener {
             if(panelExample?.visibility==View.VISIBLE) panelExample?.showBar() else AutoBridgeService.showBar()
         } })
         val video=body("Vídeo","Predefinições para o uso diário.",videoSettings)
-        val updates=body("Atualizações","Buscar novas versões no GitHub",listOf(updatePanel.view))
         val audio=body("Som e microfone","Preferências de áudio reunidas.",audioSettings)
         val backups=body("Salvar e recuperar ajustes","Seus perfis e sua personalização juntos.",backupSettings)
-        val advanced=body("Avançado","Detalhes técnicos e ajustes do Android.",listOf(detailsButton,detail,battery))
+        val advanced=body("Avançado","Detalhes técnicos e ajustes do Android.",listOf(testResult,detailsButton,detail,battery))
         advanced.addView(Button(this).apply { text="Desenvolvedor"; visibility=View.GONE; setOnClickListener { inputCaptureDialog() } })
         val connection=column().apply {
             addView(heading("Conexão com a moto","A reconexão continua enquanto o Android Auto estiver ativo."))
+            addView(Button(this@AutoActivity).apply { text="Ligar Android Auto"; setOnClickListener { start(false) } })
             addView(Button(this@AutoActivity).apply { text="Reconectar Moto"; setOnClickListener { start(true) } })
             addView(Button(this@AutoActivity).apply { text="Iniciar nova conexão"; setOnClickListener { start(true,newBike=true) } })
+            addView(rotarySwitch)
             addView(link("Opções avançadas","Detalhes da conexão e ajustes de bateria") { selectPage(24) })
         }
         val about=column().apply {
             addView(heading("Sobre o Rota Auto","100% gratuito e sem fins lucrativos."))
-            addView(TextView(this@AutoActivity).apply { text="Feito por Matheus Castellar"; textSize=14f; setTextColor(Color.parseColor("#A3B7A9")); setPadding(0,0,0,dp(16)) })
+            addView(TextView(this@AutoActivity).apply { text="Base: Rota Auto · Matheus Castellar"; textSize=14f; setTextColor(Color.parseColor("#A3B7A9")); setPadding(0,0,0,dp(16)) })
             addView(credits)
         }
         settings.addView(heading("Configurações","O essencial primeiro. Detalhes em Avançado."))
@@ -965,7 +965,6 @@ class AutoActivity:Activity(),TextureView.SurfaceTextureListener {
         settings.addView(link("Som e microfone","Saída de áudio, captura e ganho") { selectPage(21) })
         settings.addView(link("Conexão com a moto","Rede salva e reconexão") { selectPage(22) })
         settings.addView(link("Salvar e recuperar ajustes","Exportar, importar e desfazer alterações") { selectPage(23) })
-        settings.addView(link("Atualizações","Buscar novas versões no GitHub") { selectPage(26) })
         settings.addView(link("Avançado","Detalhes técnicos e ajustes do Android") { selectPage(24) })
         settings.addView(link("Sobre o Rota Auto","Créditos e comunidade") { selectPage(25) })
         routes.addView(heading("Para onde vamos?","Você também pode definir a rota no Google Maps."),0)
@@ -973,10 +972,10 @@ class AutoActivity:Activity(),TextureView.SurfaceTextureListener {
         destination.setPadding(dp(16),0,dp(16),0); destination.textSize=15f
         (destination.layoutParams as LinearLayout.LayoutParams).bottomMargin=dp(12)
         val pages=linkedMapOf(0 to home,1 to routes,2 to settings,3 to panel,4 to controlsPage,
-            10 to geometry,11 to logo,12 to widget,13 to navigation,14 to bar,20 to video,21 to audio,22 to connection,23 to backups,24 to advanced,25 to about,26 to updates)
+            10 to geometry,11 to logo,12 to widget,13 to navigation,14 to bar,20 to video,21 to audio,22 to connection,23 to backups,24 to advanced,25 to about)
         pageParents.clear()
         for(id in 10..14) pageParents[id]=3
-        for(id in 20..26) pageParents[id]=2
+        for(id in 20..25) pageParents[id]=2
         val holder=FrameLayout(this)
         val settingsPreview=FrameLayout(this).apply { contentDescription="Simulação do painel sem toque"; setBackgroundColor(Color.parseColor("#0D3024")) }
         panelExample=OfflinePanelPreview(this,true).also { settingsPreview.addView(it,FrameLayout.LayoutParams(-1,-1)) }
@@ -1036,7 +1035,6 @@ class AutoActivity:Activity(),TextureView.SurfaceTextureListener {
         }
         selectPage={ requested ->
             selectedPage=requested.takeIf { it in pages } ?: 0
-            if(selectedPage==26) updatePanel.open()
             val simulation=selectedPage in panelPages
             if(touching) { AutoBridgeService.touch(MotionEvent.ACTION_CANCEL,lastTouch.first,lastTouch.second); touching=false }
             simulatePreview=simulation; AutoBridgeService.simulatePreview(simulation)
@@ -1102,6 +1100,9 @@ class AutoActivity:Activity(),TextureView.SurfaceTextureListener {
         if(selectedPage!=0) selectPage(pageParents[selectedPage] ?: 0) else super.onBackPressed()
     }
     override fun onSaveInstanceState(outState:Bundle) {
+        outState.putBoolean("pending-ride",pendingRide)
+        outState.putBoolean("pending-bike",pendingBike)
+        outState.putBoolean("pending-new-bike",pendingNewBike)
         outState.putInt("page",selectedPage); outState.putString("pending-export",pendingExport); super.onSaveInstanceState(outState)
     }
     @Deprecated("Android activity result compatibility")
@@ -1257,7 +1258,7 @@ class AutoActivity:Activity(),TextureView.SurfaceTextureListener {
     }
     private fun styleButtons(view:View) {
         if(view is Button && view !is CompoundButton) {
-            val primary=view.text in listOf("Ligar Android Auto","Traçar rota")
+            val primary=view===rideButton || view.text=="Traçar rota"
             val stop=view.text=="Parar"
             val fill=Color.parseColor(if(primary) "#B9F665" else if(stop) "#332326" else if(view.isSelected) "#293C24" else "#1B2A22")
             val shape=android.graphics.drawable.GradientDrawable().apply {

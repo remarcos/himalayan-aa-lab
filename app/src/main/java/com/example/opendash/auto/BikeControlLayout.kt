@@ -104,17 +104,17 @@ object BikeControlLayout {
 }
 
 /** No physical hold/release is assumed: the panel supplies press events only. Main-thread owner. */
-class BikeButtonGestures {
+class BikeButtonGestures(private val windowMs:Long=WINDOW_MS) {
     // WayFindr observed missing rapid second DOWN events in panel logs; allow a deliberate re-press.
     companion object { const val WINDOW_MS=3_000L }
     private data class Pending(val button:TripperControls.Action,val at:Long,val single:BikeBinding,val double:BikeBinding)
     private var pending:Pending?=null
-    val deadline:Long? get()=pending?.let { it.at+WINDOW_MS }
+    val deadline:Long? get()=pending?.let { it.at+windowMs }
     fun cancel() { pending=null }
     fun flush(now:Long):List<BikeCommand> = flushBindings(now).map { it.command }
     fun flushBindings(now:Long):List<BikeBinding> {
         val p=pending ?: return emptyList()
-        if(now<p.at+WINDOW_MS) return emptyList()
+        if(now<p.at+windowMs) return emptyList()
         pending=null
         return listOf(p.single).filter { it.command!=BikeCommand.NONE }
     }

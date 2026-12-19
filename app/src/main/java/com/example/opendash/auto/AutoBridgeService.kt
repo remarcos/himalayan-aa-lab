@@ -26,6 +26,8 @@ class AutoBridgeService:Service() {
         fun testApplication(packageName:String?) { instance?.openOtherApplication(packageName) }
         const val START="auto.START"; const val BIKE="auto.BIKE"; const val STOP="auto.STOP"
         const val NEW_BIKE="auto.NEW_BIKE"
+        const val RIDE="auto.RIDE"
+        @Volatile internal var labSummary = ""
         private val mutable=MutableStateFlow(AutoState())
         val state=mutable.asStateFlow()
         @Volatile private var instance:AutoBridgeService?=null
@@ -53,6 +55,7 @@ class AutoBridgeService:Service() {
         }
     }
     private val scope=CoroutineScope(SupervisorJob()+Dispatchers.Main.immediate)
+    private val lab = LabSession()
     private var aa:AaSession?=null
     private var bridge:AaVideoBridge?=null
     private lateinit var wifi:DashWifiManager
@@ -75,7 +78,8 @@ class AutoBridgeService:Service() {
     private val widgetStatus by lazy { PhoneWidgetStatus(this) }
     @Volatile private var ending=false
     private val controls=TripperControls(mediaMode=true)
-    private val gestures=BikeButtonGestures()
+    private val classicGestures=BikeButtonGestures()
+    private val iconGestures=BikeButtonGestures(LabIcons.WINDOW)
     private var buttonJob:Job?=null
     private var calibrationJob:Job?=null
     private var lastButtonAt:Long?=null
@@ -100,7 +104,7 @@ class AutoBridgeService:Service() {
             if(key==ProfilePopup.ENABLED && !controlPreferences.getBoolean(ProfilePopup.ENABLED,false)) bridge?.showProfilePopup(null)
             if(key==ProfilePopup.DURATION) bridge?.setProfilePopupDuration(ProfilePopup.duration(controlPreferences))
         }
-        if(key==MenuControls.ENABLED || (key=="enabled" && !controlPreferences.getBoolean("enabled",true))) {
+        if(key==LabIcons.KEY || key==MenuControls.ENABLED || (key=="enabled" && !controlPreferences.getBoolean("enabled",true))) {
             cancelButtonGesture(); closeMenu()
         } else if(key==MenuControls.SECONDS) {
             val wasOpen=menuSession.deadline!=null
@@ -140,13 +144,22 @@ class AutoBridgeService:Service() {
     }
     private fun schedulePanelRecovery() {
         if(ending || !wantBike || panelRecoveryJob?.isActive==true) return
-        panelRecoveryJob=scope.launch {
-            val wait=listOf(1500L,3000L,6000L,12000L,20000L)[(panelRecoveryAttempts++).coerceAtMost(4)]
+        val delays = listOf(1500L, 3000L, 6000L, 12000L, 20000L)
+        val wait = delays[panelRecoveryAttempts.coerceAtMost(delays.lastIndex)]
+        panelRecoveryAttempts = (panelRecoveryAttempts + 1).coerceAtMost(delays.lastIndex)
+        lab.panelRetry()
+        mutable.update { it.copy(bike="Reconectando ao painel · nova tentativa em ${wait / 1000.0} s",bikeError="") }
+        panelRecoveryJob = scope.launch {
             delay(wait)
-            if(ending || !wantBike || wifi.state.value.status!=WifiConnStatus.CONNECTED) return@launch
-            disconnectPanel(); panelStop?.join(); connectPanelIfReady()
+            if (ending || !wantBike || wifi.state.value.status != WifiConnStatus.CONNECTED) return@launch
+            if (dash.state.value != DashState.ERROR) return@launch
+            disconnectPanel()
+            panelStop?.join()
+            panelRecoveryJob = null
+            connectPanelIfReady()
         }
     }
+
     private val mediaControls by lazy { BikeMediaControls(this, projectedPlayPause={ aa?.playPause()==true }) {
         (phoneMicrophone || microphoneForeground) && aa?.key(84)==true
     } }
@@ -187,7 +200,6 @@ class AutoBridgeService:Service() {
             if(!ending && wantBike) wifi.recoverNetwork(failedNetwork)
         } }
         dash.onError={ scope.launch {
-            mutable.update { it.copy(bike="Recuperando comunicação com o painel",bikeError="") }
             schedulePanelRecovery()
         } }
         dash.onRawPacket={ payload,source -> BikeInputCapture.record(payload,BikeControlLayout.active(controlPreferences),source) }
@@ -217,7 +229,7 @@ class AutoBridgeService:Service() {
                 when {
                     event.conflict -> publishControls("Esse código pertence ao centro. Escolha outra tecla para Home.")
                     event.learned -> { calibrationJob?.cancel(); saveControls(); publishControls("Comando salvo: ${event.action!!.label}") }
-                    event.action!=null -> { publishControls("Recebido: ${event.action.label}"); sendControl(event.action) }
+                    event.action!=null -> { lab.command(event.action); publishControls("Recebido: ${event.action.label}"); sendControl(event.action) }
                     else -> publishControls("Botão não mapeado neste painel")
                 }
             }
@@ -238,6 +250,7 @@ class AutoBridgeService:Service() {
                 WifiConnStatus.ERROR -> {
                     wantBike=false
                     panelRecoveryJob?.cancel()
+                    disconnectPanel()
                     val message=s.error ?: "Tente novamente com o Wi-Fi do painel ligado"
                     ConnectionDiagnostics.event("Wi-Fi: $message")
                     mutable.update { it.copy(bike="Não foi possível conectar ao Wi-Fi da moto",bikeError=message) }
@@ -252,8 +265,16 @@ class AutoBridgeService:Service() {
         } }
         scope.launch { while(isActive) {
             updateWidget()
-            mutable.update { it.copy(screen=powerState()) }
+            val displayState = phoneDisplayState()
+            mutable.update { it.copy(screen=powerState(displayState)) }
             bridge?.let { b -> mutable.update { it.copy(received=b.received.get(),sent=b.transmitted.get(),ack=ConnectionDiagnostics.decoded.get()) } }
+            val sample = mutable.value
+            val battery = getSystemService(android.os.BatteryManager::class.java)
+            labSummary = lab.sample(SystemClock.elapsedRealtime(), displayState == android.view.Display.STATE_OFF,
+                bridge?.received?.get() ?: 0L, sample.sent, ConnectionDiagnostics.rtp.get(), ConnectionDiagnostics.decoded.get(),
+                batteryPercent = battery.getIntProperty(android.os.BatteryManager.BATTERY_PROPERTY_CAPACITY),
+                charging = battery.isCharging,
+                configuredFps = VideoProfile.fromPreferences(controlPreferences).fps)
             // Private debug-only snapshot for USB testing while the phone is locked.
             // No exported receiver, network endpoint, coordinates or credentials.
             if(BuildConfig.DEBUG) {
@@ -272,11 +293,11 @@ class AutoBridgeService:Service() {
             mutable.update { it.copy(error="Não foi possível iniciar o serviço. Abra o aplicativo e tente novamente.") }; stopSelf(); return START_NOT_STICKY
         }
         mutable.update { it.copy(active=true) }
-        // Requesting the bike must not start AA or codecs: an AA failure used to cancel the Wi-Fi chooser.
-        if(intent.action==START && aa==null && !starting) {
+        // The separate Wi-Fi action still works without starting Android Auto.
+        if((intent.action==START || intent.action==RIDE) && aa==null && !starting) {
             wantProjection=true; recoveryJob?.cancel(); recovery.manualStart(); startAuto()
         }
-        if(intent.action==BIKE || intent.action==NEW_BIKE) {
+        if(intent.action==BIKE || intent.action==NEW_BIKE || intent.action==RIDE) {
             panelRecoveryJob?.cancel(); panelRecoveryAttempts=0
             wantBike=true; val config=DashConfig.get(this)
             // A manual reconnect must also replace a stale CONNECTED session. Do not
@@ -377,6 +398,7 @@ class AutoBridgeService:Service() {
     }
     /** Main-thread cleanup of projection only. The Wi-Fi request and its errors remain independent. */
     internal fun stopProjection(message:String,keepPanel:Boolean=false) {
+        cancelButtonGesture()
         closeMenu()
         cancelPlayerShortcut()
         dash.track=DashTrack()
@@ -385,7 +407,7 @@ class AutoBridgeService:Service() {
         aa?.close(); aa=null
         audio.close()
         if(keepPanel) bridge?.waiting()
-        else { bridge?.close(); bridge=null; panelStop=scope.launch(Dispatchers.IO) { dash.disconnect() } }
+        else { bridge?.close(); bridge=null; disconnectPanel() }
         ConnectionDiagnostics.event("Android Auto encerrado: ${message.ifBlank { "sessão finalizada" }}")
         recordPower("Estado ao encerrar projeção")
         mutable.update { it.copy(aa="Android Auto desconectado",error=message,
@@ -401,14 +423,16 @@ class AutoBridgeService:Service() {
         if(BikeInputCapture.blocksActions) { cancelButtonGesture(); closeMenu(); return }
         cancelPlayerShortcut()
         if(!controlPreferences.getBoolean("enabled",true)) { cancelButtonGesture(); closeMenu(); publishControls("Joystick desativado"); return }
-        if(controlPreferences.getBoolean(MenuControls.ENABLED,false)) {
+        val icons=controlPreferences.getBoolean(LabIcons.KEY,true)
+        val gestures=if(icons) iconGestures else classicGestures
+        if(!icons && controlPreferences.getBoolean(MenuControls.ENABLED,false)) {
             cancelButtonGesture()
             MenuControls.direction(action)?.let(::sendMenuControl)
             return
         }
         val intercom=BikeControlLayout.active(controlPreferences)
-        scheduleProfileReturn()
-        fun command(double:Boolean)=BikeControlLayout.binding(controlPreferences,intercom,action,double)
+        if(!icons) scheduleProfileReturn()
+        fun command(double:Boolean)=if(icons) BikeBinding(LabIcons.command(action,double)) else BikeControlLayout.binding(controlPreferences,intercom,action,double)
         val now=SystemClock.elapsedRealtime()
         val previousDeadline=gestures.deadline
         val commands=gestures.pressBindings(action,now,command(false),command(true))
@@ -416,8 +440,10 @@ class AutoBridgeService:Service() {
         buttonJob?.cancel(); buttonJob=null
         commands.forEach(::executeBinding)
         gestures.deadline?.let { deadline ->
-            publishControls("Solte e pressione novamente · até 3 s")
-            panelFeedback("Aguardando 2º toque")
+            if(!icons) {
+                publishControls("Solte e pressione novamente · até 3 s")
+                panelFeedback("Aguardando 2º toque")
+            }
             buttonJob=scope.launch {
                 delay((deadline-SystemClock.elapsedRealtime()).coerceAtLeast(0))
                 if(!ending && !BikeInputCapture.blocksActions && controlPreferences.getBoolean("enabled",true)) {
@@ -480,7 +506,7 @@ class AutoBridgeService:Service() {
         }
         scheduleMenuExpiry()
     }
-    private fun cancelButtonGesture() { buttonJob?.cancel(); buttonJob=null; gestures.cancel(); cancelPlayerShortcut() }
+    private fun cancelButtonGesture() { buttonJob?.cancel(); buttonJob=null; classicGestures.cancel(); iconGestures.cancel(); cancelPlayerShortcut() }
     private fun cancelPlayerShortcut() { playerShortcutJob?.cancel(); playerShortcutJob=null; playerShortcut.cancel() }
     private fun openSpotifyPlayer() {
         val session=aa ?: return
@@ -623,7 +649,8 @@ class AutoBridgeService:Service() {
         try {
             val sent=command.sendToAndroidAuto({ aa?.key(it)==true },{ aa?.rotate(it)==true },{x,y->aa?.tap(x,y)==true})
             if(sent!=null) {
-                publishControls(if(sent) "${command.panelLabel} enviado ao Android Auto" else "Android Auto indisponível")
+                lab.dispatch(command, sent)
+                publishControls(if(sent) "${command.panelLabel} na fila do Android Auto" else "Android Auto indisponível")
                 if(sent) appToggle.opened(command)
                 if(sent && command==BikeCommand.OPEN_SPOTIFY) openSpotifyPlayer()
             } else {
@@ -639,11 +666,14 @@ class AutoBridgeService:Service() {
         if(binding.command==BikeCommand.OPEN_OTHER) openOtherApplication(binding.appPackage)
         else executeControl(binding.command)
     }
-    private fun powerState():String {
-        val pm=getSystemService(PowerManager::class.java)
-        // AA's virtual display can keep the system interactive while the phone panel is OFF.
-        val display=getSystemService(android.hardware.display.DisplayManager::class.java).getDisplay(android.view.Display.DEFAULT_DISPLAY)
-        val screen=when(display?.state) {
+    // The Android Auto virtual display can keep the device interactive with the phone screen off.
+    private fun phoneDisplayState(): Int? =
+        getSystemService(android.hardware.display.DisplayManager::class.java)
+            .getDisplay(android.view.Display.DEFAULT_DISPLAY)?.state
+
+    private fun powerState(displayState: Int? = phoneDisplayState()): String {
+        val pm = getSystemService(PowerManager::class.java)
+        val screen = when (displayState) {
             android.view.Display.STATE_ON -> "acesa"
             android.view.Display.STATE_OFF -> "apagada"
             android.view.Display.STATE_DOZE,android.view.Display.STATE_DOZE_SUSPEND -> "ambiente"
@@ -663,7 +693,12 @@ class AutoBridgeService:Service() {
     }
     private fun connectPanelIfReady() {
         scope.launch {
-            panelStop?.join()
+            var stopping = panelStop
+            while (stopping != null) {
+                stopping.join()
+                if (stopping === panelStop) break
+                stopping = panelStop
+            }
             if(ending || !wantBike || !videoReady || wifi.state.value.status!=WifiConnStatus.CONNECTED) return@launch
             if(dash.state.value !in listOf(DashState.IDLE,DashState.ERROR)) return@launch
             dash.cleanProjection=getSharedPreferences("auto-controls-options",MODE_PRIVATE).getBoolean("clean-projection",true)
@@ -685,7 +720,7 @@ class AutoBridgeService:Service() {
         getSystemService(NotificationManager::class.java).createNotificationChannel(NotificationChannel("auto","Android Auto no painel",NotificationManager.IMPORTANCE_LOW))
         val open=PendingIntent.getActivity(this,0,Intent(this,AutoActivity::class.java),PendingIntent.FLAG_IMMUTABLE)
         val stop=PendingIntent.getService(this,0,Intent(this,AutoBridgeService::class.java).setAction(STOP),PendingIntent.FLAG_IMMUTABLE)
-        val notification=Notification.Builder(this,"auto").setSmallIcon(R.drawable.ic_route).setContentTitle("Rota Auto · ponte ativa")
+        val notification=Notification.Builder(this,"auto").setSmallIcon(R.drawable.ic_route).setContentTitle("Himalayan AA Lab 7 · ponte ativa")
             .setContentText("Conexão ativa · veja o estado no aplicativo").setContentIntent(open).setOngoing(true).setOnlyAlertOnce(true)
             .addAction(Notification.Action.Builder(null,"Parar",stop).build()).build()
         val plain=ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE or ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK
